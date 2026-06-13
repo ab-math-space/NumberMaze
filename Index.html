@@ -1,0 +1,1230 @@
+<!DOCTYPE html>
+<!-- saved from url=(0053)file:///Users/Amit.Berry/Downloads/number-maze_1.html -->
+<html lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Number Maze</title>
+<style>
+/* ============================================================
+   NUMBER MAZE — design tokens
+   Direction: "lantern-lit puzzle den". Deep indigo night, warm
+   amber glow on the squares you've lit up. The interlock click
+   is the hero — a solved cell pulses like a lantern catching.
+   ============================================================ */
+:root{
+  --ink:#10162b;            /* deep night indigo */
+  --ink-2:#1a2342;          /* raised panels */
+  --ink-3:#243054;          /* hairlines / grid lines */
+  --paper:#f4efe2;          /* warm parchment text */
+  --paper-dim:#b9b6c4;      /* muted parchment */
+  --amber:#f5b53d;          /* lantern gold — the lit/given accent */
+  --amber-deep:#d8902a;
+  --glow:#ffd97a;           /* the catch-light */
+  --teal:#3fb6a8;           /* anchors / givens */
+  --teal-deep:#2a8478;
+  --rose:#e8836b;           /* gentle "not yet" */
+  --leaf:#7cc36a;           /* balanced / correct */
+  --violet:#9b7bd4;         /* mascot + brave */
+  --r:14px;
+  --tap:64px;
+  --shadow:0 10px 34px rgba(0,0,0,.42);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;height:100%;overscroll-behavior:none;}
+body{
+  font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;
+  background:
+    radial-gradient(140% 90% at 50% -10%, #20305c 0%, var(--ink) 52%, #0b1022 100%);
+  color:var(--paper);
+  -webkit-font-smoothing:antialiased;
+  touch-action:manipulation;
+  user-select:none;
+}
+#app{
+  max-width:560px;margin:0 auto;min-height:100%;
+  display:flex;flex-direction:column;
+  padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
+  position:relative;
+}
+.hidden{display:none!important;}
+
+/* ---- shared bits ---- */
+.brand{
+  font-weight:800;letter-spacing:.5px;
+  background:linear-gradient(180deg,var(--glow),var(--amber-deep));
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+button{font-family:inherit;cursor:pointer;border:none;color:inherit;}
+.big-btn{
+  display:flex;align-items:center;gap:14px;width:100%;
+  padding:18px 20px;border-radius:var(--r);
+  background:linear-gradient(180deg,var(--ink-2),var(--ink));
+  border:1px solid var(--ink-3);
+  box-shadow:var(--shadow);
+  font-size:20px;font-weight:700;color:var(--paper);
+  text-align:left;transition:transform .12s ease, box-shadow .12s ease;
+}
+.big-btn:active{transform:translateY(2px) scale(.99);}
+.big-btn .ico{font-size:28px;width:40px;text-align:center;}
+.big-btn small{display:block;font-weight:500;font-size:13px;color:var(--paper-dim);}
+.big-btn.gold{background:linear-gradient(180deg,var(--amber),var(--amber-deep));color:#3a2400;border:none;}
+.big-btn.gold small{color:#5a3c00;}
+
+/* ============================= HOME ============================= */
+#home{flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:24px 4px;}
+.logo{text-align:center;margin-bottom:6px;}
+.logo h1{font-size:46px;margin:0;line-height:1;letter-spacing:1px;}
+.logo .tag{color:var(--paper-dim);font-size:14px;margin-top:8px;letter-spacing:.4px;}
+.fox-greet{
+  display:flex;align-items:center;gap:14px;
+  background:var(--ink-2);border:1px solid var(--ink-3);
+  border-radius:var(--r);padding:14px 16px;margin-bottom:6px;
+}
+.fox-greet .fox{font-size:40px;}
+.fox-greet .msg{font-size:15px;line-height:1.4;}
+.fox-greet .msg b{color:var(--amber);}
+
+/* sample mini grid drawn on the home screen as the "hero" */
+.hero-grid{display:flex;justify-content:center;margin:4px 0 12px;}
+.hero-grid table{border-collapse:separate;border-spacing:6px;}
+.hero-grid td{
+  width:46px;height:46px;text-align:center;vertical-align:middle;
+  font-size:22px;font-weight:800;border-radius:10px;
+}
+.hg-op{color:var(--paper-dim);font-size:20px;}
+.hg-given{background:var(--teal);color:#06302b;}
+.hg-fill{background:linear-gradient(180deg,var(--amber),var(--amber-deep));color:#3a2400;
+  animation:catch 2.4s ease-in-out infinite;}
+@keyframes catch{0%,100%{box-shadow:0 0 0 rgba(255,217,122,0)}50%{box-shadow:0 0 18px rgba(255,217,122,.8)}}
+
+/* ===================== MODE / LEVEL PICKERS ===================== */
+.screen-pad{padding:22px 4px 30px;flex:1;display:flex;flex-direction:column;}
+.head-row{display:flex;align-items:center;gap:10px;margin-bottom:18px;}
+.back{
+  width:44px;height:44px;border-radius:12px;background:var(--ink-2);
+  border:1px solid var(--ink-3);font-size:22px;flex:0 0 auto;
+}
+.head-row h2{font-size:24px;margin:0;flex:1;}
+.choices{display:flex;flex-direction:column;gap:14px;margin-top:6px;}
+.lvl-card .pill{
+  display:inline-block;font-size:11px;font-weight:700;letter-spacing:.5px;
+  padding:3px 9px;border-radius:99px;margin-top:8px;
+  background:rgba(255,255,255,.12);color:var(--paper);
+}
+.lvl-card .ops{margin-left:8px;color:var(--amber);}
+
+/* ========================== GAME ========================== */
+#game{flex:1;display:flex;flex-direction:column;padding-top:10px;}
+.game-top{display:flex;align-items:center;gap:8px;margin-bottom:4px;}
+.game-top .name{flex:1;}
+.game-top .name .lvl{font-size:12px;color:var(--paper-dim);letter-spacing:.5px;text-transform:uppercase;}
+.game-top .name .pz{font-size:18px;font-weight:700;}
+.icon-btn{
+  width:46px;height:46px;border-radius:12px;background:var(--ink-2);
+  border:1px solid var(--ink-3);font-size:20px;display:flex;align-items:center;
+  justify-content:center;flex:0 0 auto;position:relative;
+}
+.icon-btn .lab{position:absolute;bottom:-15px;font-size:9px;color:var(--paper-dim);letter-spacing:.3px;}
+
+.board-wrap{flex:1;display:flex;align-items:center;justify-content:center;padding:14px 0;}
+.board{display:inline-grid;gap:6px;}
+.cell{
+  display:flex;align-items:center;justify-content:center;
+  border-radius:12px;font-weight:800;position:relative;
+  transition:transform .12s ease, box-shadow .2s ease, background .2s ease;
+}
+.cell.blank-bg{}                          /* empty spacer cell */
+.cell.op{background:transparent;color:var(--paper-dim);font-weight:700;}
+.cell.eq{background:transparent;color:var(--paper-dim);font-weight:700;}
+.cell.given{background:var(--teal);color:#06302b;border:2px solid var(--teal-deep);}
+.cell.fill{
+  background:var(--ink-2);color:var(--paper);
+  border:2px dashed var(--ink-3);
+}
+.cell.fill.filled{border-style:solid;border-color:var(--amber-deep);
+  background:linear-gradient(180deg,var(--amber),var(--amber-deep));color:#3a2400;}
+.cell.fill.sel{
+  border-color:var(--glow);box-shadow:0 0 0 3px rgba(255,217,122,.45),0 0 18px rgba(255,217,122,.4);
+  transform:scale(1.04);
+}
+.cell.line-hi{box-shadow:inset 0 0 0 2px rgba(255,217,122,.35);}
+.cell.solved{animation:lantern .6s ease;}
+@keyframes lantern{
+  0%{box-shadow:0 0 0 rgba(124,195,106,0)}
+  40%{box-shadow:0 0 24px rgba(124,195,106,.95);transform:scale(1.08)}
+  100%{box-shadow:0 0 0 rgba(124,195,106,0)}
+}
+.cell.nudge{animation:nudge .4s ease;}
+@keyframes nudge{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.cell.nudge.fill.filled{border-color:var(--rose);}
+/* colorblind-safe state marks (shape, not just color) */
+.cell .mark{position:absolute;top:3px;right:5px;font-size:11px;opacity:.85;}
+
+/* hint banner */
+#hintBar{
+  background:linear-gradient(180deg,var(--violet),#7659b8);color:#fff;
+  border-radius:var(--r);padding:12px 16px;font-size:15px;line-height:1.4;
+  margin:4px 0;box-shadow:var(--shadow);display:flex;gap:10px;align-items:flex-start;
+}
+#hintBar .fox{font-size:24px;flex:0 0 auto;}
+#hintBar .x{margin-left:auto;font-size:18px;opacity:.8;padding:0 4px;}
+
+/* pads */
+.pads{margin-top:auto;padding-top:8px;}
+.pad-row{display:grid;gap:8px;margin-bottom:8px;}
+.numpad{grid-template-columns:repeat(5,1fr);}
+.oppad{grid-template-columns:repeat(5,1fr);}
+.key{
+  min-height:var(--tap);border-radius:14px;
+  background:linear-gradient(180deg,var(--ink-2),#161e3a);
+  border:1px solid var(--ink-3);font-size:24px;font-weight:800;color:var(--paper);
+  transition:transform .1s ease;
+}
+.key:active{transform:translateY(2px) scale(.97);}
+.key.wide{grid-column:span 2;font-size:18px;}
+.key.clr{background:linear-gradient(180deg,#3a2740,#2a1c30);color:var(--rose);}
+.key.dim{opacity:.35;pointer-events:none;}
+
+/* ===================== PATH / JOURNEY ===================== */
+#path .stones{display:flex;flex-direction:column;gap:0;align-items:center;margin-top:8px;}
+.stone-row{display:flex;align-items:center;gap:12px;width:100%;justify-content:center;}
+.stone{
+  width:62px;height:62px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:22px;font-weight:800;border:2px solid var(--ink-3);background:var(--ink-2);color:var(--paper-dim);
+  position:relative;
+}
+.stone.done{background:linear-gradient(180deg,var(--amber),var(--amber-deep));color:#3a2400;border:none;
+  box-shadow:0 0 16px rgba(245,181,61,.5);}
+.stone.done .stars{position:absolute;bottom:-16px;font-size:11px;color:var(--amber);white-space:nowrap;}
+.stone.next{border-color:var(--glow);animation:catch 2s ease-in-out infinite;color:var(--paper);}
+.connector{width:3px;height:26px;background:var(--ink-3);}
+.connector.done{background:var(--amber);}
+.pack-done{text-align:center;margin-top:24px;}
+
+/* ===================== BADGES ===================== */
+.badge-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:8px;}
+.badge{
+  aspect-ratio:1;border-radius:var(--r);background:var(--ink-2);border:1px solid var(--ink-3);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:8px;text-align:center;
+}
+.badge .b-ico{font-size:34px;filter:grayscale(1);opacity:.3;}
+.badge.earned .b-ico{filter:none;opacity:1;}
+.badge .b-name{font-size:11px;color:var(--paper-dim);line-height:1.2;}
+.badge.earned .b-name{color:var(--paper);}
+.streak-box{
+  display:flex;align-items:center;justify-content:center;gap:10px;margin-top:18px;
+  background:var(--ink-2);border:1px solid var(--ink-3);border-radius:var(--r);padding:14px;font-size:16px;
+}
+.streak-box .flame{font-size:30px;}
+
+/* ===================== GROWN-UP CORNER ===================== */
+.gate{display:flex;flex-direction:column;gap:16px;align-items:center;text-align:center;margin-top:30px;}
+.gate input{
+  font-size:24px;text-align:center;width:140px;padding:12px;border-radius:12px;
+  border:1px solid var(--ink-3);background:var(--ink-2);color:var(--paper);
+}
+.gate input:focus{outline:2px solid var(--amber);}
+.stat-card{background:var(--ink-2);border:1px solid var(--ink-3);border-radius:var(--r);padding:16px;margin-bottom:12px;}
+.stat-card h3{margin:0 0 10px;font-size:15px;color:var(--amber);letter-spacing:.4px;}
+.op-bar{display:flex;align-items:center;gap:10px;margin:7px 0;font-size:14px;}
+.op-bar .lab{width:74px;flex:0 0 auto;}
+.op-bar .track{flex:1;height:12px;background:var(--ink-3);border-radius:99px;overflow:hidden;}
+.op-bar .fillb{height:100%;background:linear-gradient(90deg,var(--teal),var(--leaf));border-radius:99px;}
+.op-bar .pct{width:42px;text-align:right;color:var(--paper-dim);font-size:13px;}
+.recent{font-size:13px;color:var(--paper-dim);line-height:1.7;}
+.recent b{color:var(--paper);}
+.suggest{background:linear-gradient(180deg,var(--teal),var(--teal-deep));color:#04241f;border-radius:var(--r);padding:14px;font-weight:700;}
+.privacy{font-size:12px;color:var(--paper-dim);text-align:center;margin-top:14px;line-height:1.5;}
+
+/* ===================== WIN OVERLAY ===================== */
+#win{position:fixed;inset:0;background:rgba(10,14,30,.86);display:flex;align-items:center;justify-content:center;z-index:40;backdrop-filter:blur(3px);}
+.win-card{
+  background:linear-gradient(180deg,var(--ink-2),var(--ink));border:1px solid var(--ink-3);
+  border-radius:24px;padding:30px 26px;text-align:center;max-width:340px;width:86%;box-shadow:var(--shadow);
+}
+.win-card .fox{font-size:64px;}
+.win-card h2{margin:8px 0 2px;font-size:28px;}
+.win-card .sub{color:var(--paper-dim);margin-bottom:14px;}
+.win-stars{font-size:40px;letter-spacing:6px;margin:6px 0 4px;}
+.win-stars .got{filter:none;}
+.win-stars .miss{filter:grayscale(1);opacity:.3;}
+.win-note{font-size:13px;color:var(--paper-dim);margin-bottom:18px;min-height:18px;}
+.win-actions{display:flex;flex-direction:column;gap:10px;}
+.confetti{position:fixed;inset:0;pointer-events:none;z-index:39;overflow:hidden;}
+.confetti i{position:absolute;width:10px;height:14px;top:-20px;border-radius:2px;animation:fall linear forwards;}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg);opacity:.9;}}
+
+/* toast */
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);
+  background:var(--ink-2);border:1px solid var(--ink-3);color:var(--paper);
+  padding:12px 18px;border-radius:99px;font-size:14px;opacity:0;transition:.25s;z-index:50;box-shadow:var(--shadow);pointer-events:none;}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+@media (prefers-reduced-motion: reduce){
+  *{animation:none!important;transition:none!important;}
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ===================== HOME ===================== -->
+  <section id="home">
+    <div class="logo">
+      <h1><span class="brand">Number Maze</span></h1>
+      <div class="tag">Every row and every column has to add up.</div>
+    </div>
+
+    <div class="hero-grid">
+      <table aria-hidden="true">
+        <tbody><tr><td class="hg-given">3</td><td class="hg-op">+</td><td class="hg-fill">4</td><td class="hg-op">=</td><td class="hg-given">7</td></tr>
+        <tr><td class="hg-op">+</td><td></td><td class="hg-op">+</td><td></td><td></td></tr>
+        <tr><td class="hg-fill">5</td><td class="hg-op">+</td><td class="hg-fill">2</td><td class="hg-op">=</td><td class="hg-given">7</td></tr>
+        <tr><td class="hg-op">=</td><td></td><td class="hg-op">=</td><td></td><td></td></tr>
+        <tr><td class="hg-given">8</td><td></td><td class="hg-given">6</td><td></td><td></td></tr>
+      </tbody></table>
+    </div>
+
+    <div class="fox-greet">
+      <div class="fox">🦊</div>
+      <div class="msg" id="foxHome">Hi! I'm Pip, your maze guide. Tap <b>Play</b> and let's light up some squares.</div>
+    </div>
+
+    <button class="big-btn gold" onclick="go(&#39;mode&#39;)"><span class="ico">▶</span><span>Play<small>Pick a puzzle style and level</small></span></button>
+    <button class="big-btn" onclick="startDaily()"><span class="ico">🌙</span><span>Daily Puzzle<small id="dailyState">A fresh one every day</small></span></button>
+    <button class="big-btn" onclick="go(&#39;badges&#39;)"><span class="ico">🏆</span><span>My Badges<small id="badgeState">0 of 9 badges · 0 solved</small></span></button>
+    <button class="big-btn" onclick="go(&#39;gate&#39;)"><span class="ico">👋</span><span>Grown-up Corner<small>Progress &amp; what to practice</small></span></button>
+  </section>
+
+  <!-- ===================== MODE PICK ===================== -->
+  <section id="mode" class="screen-pad hidden">
+    <div class="head-row"><button class="back" onclick="go(&#39;home&#39;)">‹</button><h2>Choose a style</h2></div>
+    <div class="choices">
+      <button class="big-btn lvl-card" onclick="pickMode(&#39;equation&#39;)">
+        <span class="ico">⊞</span>
+        <span>Equation Grid
+          <small>Fill the gold squares so every row and column is a true number sentence.</small>
+          <span class="pill">Hero mode</span>
+        </span>
+      </button>
+      <button class="big-btn lvl-card" onclick="pickMode(&#39;cross&#39;)">
+        <span class="ico">#</span>
+        <span>Cross-Number
+          <small>Solve each clue and write the digits across &amp; down, sharing where they cross.</small>
+          <span class="pill">Math crossword</span>
+        </span>
+      </button>
+    </div>
+  </section>
+
+  <!-- ===================== LEVEL PICK ===================== -->
+  <section id="level" class="screen-pad hidden">
+    <div class="head-row"><button class="back" onclick="go(&#39;mode&#39;)">‹</button><h2>Choose a level</h2></div>
+    <div class="choices">
+      <button class="big-btn lvl-card" onclick="pickLevel(&#39;sprout&#39;)">
+        <span class="ico">🌱</span><span>Sprout
+          <small>Gentle start. Add &amp; subtract, numbers 0–10.<span class="ops">+ −</span></small>
+          <span class="pill">about age 7</span></span>
+      </button>
+      <button class="big-btn lvl-card" onclick="pickLevel(&#39;explorer&#39;)">
+        <span class="ico">🧭</span><span>Explorer
+          <small>Bigger grids. Times tables join in, numbers 0–20.<span class="ops">+ − ×</span></small>
+          <span class="pill">about age 8–9</span></span>
+      </button>
+      <button class="big-btn lvl-card" onclick="pickLevel(&#39;master&#39;)">
+        <span class="ico">⭐</span><span>Master
+          <small>The real challenge. Division &amp; mixed lines, numbers to 100.<span class="ops">+ − × ÷</span></small>
+          <span class="pill">about age 10 · hardest</span></span>
+      </button>
+    </div>
+  </section>
+
+  <!-- ===================== GAME ===================== -->
+  <section id="game" class="hidden">
+    <div class="game-top">
+      <button class="icon-btn" onclick="pauseGame()">⏸<span class="lab">pause</span></button>
+      <div class="name"><div class="lvl" id="gLevel">Sprout · Equation</div><div class="pz" id="gName">Puzzle</div></div>
+      <button class="icon-btn" onclick="useHint()">💡<span class="lab">hint</span></button>
+    </div>
+    <div id="hintBar" class="hidden"><div class="fox">🦊</div><div id="hintText"></div><button class="x" onclick="closeHint()">✕</button></div>
+    <div class="board-wrap"><div class="board" id="board"></div></div>
+    <div class="pads" id="pads">
+      <div class="pad-row oppad hidden" id="opPad"></div>
+      <div class="pad-row numpad" id="numPad"></div>
+      <div class="pad-row" style="grid-template-columns:1fr 1fr;">
+        <button class="key clr" onclick="clearCell()">⌫ Clear</button>
+        <button class="key wide" onclick="checkAll()">✓ Check</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== PATH ===================== -->
+  <section id="path" class="screen-pad hidden">
+    <div class="head-row"><button class="back" onclick="go(&#39;home&#39;)">‹</button><h2 id="pathTitle">Your path</h2></div>
+    <div class="stones" id="stones"></div>
+  </section>
+
+  <!-- ===================== BADGES ===================== -->
+  <section id="badges" class="screen-pad hidden">
+    <div class="head-row"><button class="back" onclick="go(&#39;home&#39;)">‹</button><h2>My Badges</h2></div>
+    <div class="badge-grid" id="badgeGrid"></div>
+    <div class="streak-box"><span class="flame" id="flame">🔥</span><span id="streakTxt">No streak yet — try a Daily Puzzle!</span></div>
+  </section>
+
+  <!-- ===================== GROWN-UP GATE ===================== -->
+  <section id="gate" class="screen-pad hidden">
+    <div class="head-row"><button class="back" onclick="go(&#39;home&#39;)">‹</button><h2>Grown-up check</h2></div>
+    <div class="gate">
+      <div class="fox" style="font-size:40px;">🔒</div>
+      <p>Quick check for grown-ups.<br><b id="gateQ">What's 15 × 11?</b></p>
+      <input id="gateA" type="tel" inputmode="numeric" placeholder="?" autocomplete="off">
+      <button class="big-btn gold" style="width:auto;padding:14px 28px;justify-content:center;" onclick="checkGate()">Enter</button>
+      <p class="privacy" id="gateErr"></p>
+    </div>
+  </section>
+
+  <!-- ===================== GROWN-UP CORNER ===================== -->
+  <section id="grown" class="screen-pad hidden">
+    <div class="head-row"><button class="back" onclick="go(&#39;home&#39;)">‹</button><h2>Grown-up Corner</h2></div>
+    <div class="stat-card">
+      <h3>Skill snapshot</h3>
+      <div id="opStats"></div>
+    </div>
+    <div class="stat-card">
+      <h3>Recent puzzles</h3>
+      <div class="recent" id="recentList">No puzzles solved yet.</div>
+    </div>
+    <div class="stat-card">
+      <h3>Progress over time</h3>
+      <div class="recent" id="progLine">—</div>
+    </div>
+    <div class="suggest" id="suggestNext">Suggested next step: start with a Sprout pack to warm up.</div>
+    <div class="privacy">🔒 Everything stays on this device. No accounts, no network, no data ever leaves the iPad.</div>
+  </section>
+
+</div>
+
+<!-- overlays -->
+<div id="toast"></div>
+
+<script>
+/* =====================================================================
+   NUMBER MAZE — single-file engine
+   Two modes share one core: generator + unique-solution verifier,
+   escalating hints, kind feedback, stars/badges/streaks, on-device save.
+   ===================================================================== */
+
+/* ---------- persistence (degrades to in-memory) ---------- */
+const Store = (()=>{
+  let mem = {};
+  let ok = true;
+  try{ const k='__nm'; localStorage.setItem(k,'1'); localStorage.removeItem(k); }catch(e){ ok=false; }
+  return {
+    get(k,d){ try{ if(ok){const v=localStorage.getItem(k); return v==null?d:JSON.parse(v);} }catch(e){}
+              return (k in mem)?mem[k]:d; },
+    set(k,v){ try{ if(ok){localStorage.setItem(k,JSON.stringify(v)); return;} }catch(e){}
+              mem[k]=v; }
+  };
+})();
+
+const DB = {
+  packProgress: Store.get('nm_packs', {}),   // {modeLevel: [{stars}]}
+  badges: Store.get('nm_badges', {}),
+  streak: Store.get('nm_streak', {count:0,last:null}),
+  opStats: Store.get('nm_ops', {add:[0,0],sub:[0,0],mul:[0,0],div:[0,0]}), // [correct,total]
+  recent: Store.get('nm_recent', []),
+  solvedCount: Store.get('nm_solved', 0),
+  weekly: Store.get('nm_weekly', {}),
+  inProgress: Store.get('nm_wip', null),
+  save(){
+    Store.set('nm_packs',this.packProgress); Store.set('nm_badges',this.badges);
+    Store.set('nm_streak',this.streak); Store.set('nm_ops',this.opStats);
+    Store.set('nm_recent',this.recent); Store.set('nm_solved',this.solvedCount);
+    Store.set('nm_weekly',this.weekly); Store.set('nm_wip',this.inProgress);
+  }
+};
+
+const PACK_SIZE = 12;
+const BADGES = [
+  {id:'first',     ico:'🌟', name:'First Solve'},
+  {id:'sprout',    ico:'🌱', name:'Sprout Pack'},
+  {id:'explorer',  ico:'🧭', name:'Explorer Pack'},
+  {id:'master',    ico:'⭐', name:'Master Pack'},
+  {id:'nohint',    ico:'🧠', name:'Solo Solver'},
+  {id:'perfect',   ico:'💎', name:'Flawless'},
+  {id:'brave',     ico:'🦁', name:'Brave Explorer'},
+  {id:'streak3',   ico:'🔥', name:'3-Day Streak'},
+  {id:'cross',     ico:'#️⃣', name:'Cross Master'},
+];
+
+/* ---------- screens ---------- */
+const screens = ['home','mode','level','game','path','badges','gate','grown'];
+function go(id){
+  screens.forEach(s=>document.getElementById(s).classList.toggle('hidden', s!==id));
+  if(id==='home') refreshHome();
+  if(id==='badges') renderBadges();
+  if(id==='grown') renderGrown();
+  if(id==='path') renderPath();
+  window.scrollTo(0,0);
+}
+function toast(msg){
+  const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),1900);
+}
+
+/* ---------- selection state ---------- */
+let MODE='equation', LEVEL='sprout';
+function pickMode(m){ MODE=m; go('level'); }
+function pickLevel(l){ LEVEL=l; go('path'); }
+
+/* =====================================================================
+   RANDOM helpers
+   ===================================================================== */
+function ri(a,b){ return a + Math.floor(Math.random()*(b-a+1)); }
+function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+let SEEDED=null;
+function rand(){ if(SEEDED==null) return Math.random();
+  SEEDED=(SEEDED*1664525+1013904223)&0x7fffffff; return SEEDED/0x7fffffff; }
+function rseed(a,b){ return a+Math.floor(rand()*(b-a+1)); }
+
+/* =====================================================================
+   LEVEL CONFIG
+   ===================================================================== */
+const LEVELS = {
+  sprout:   {label:'Sprout',   ops:['+','-'],            max:10,  cross:{digits:1, ops:['+','-'], clues:4}},
+  explorer: {label:'Explorer', ops:['+','-','×'],        max:20,  cross:{digits:2, ops:['+','-','×'], clues:5}},
+  master:   {label:'Master',   ops:['+','-','×','÷'],    max:100, cross:{digits:2, ops:['+','-','×','÷'], clues:6}},
+};
+
+function applyOp(a,op,b){
+  switch(op){case '+':return a+b;case '-':return a-b;case '×':return a*b;case '÷':return a/b;}
+}
+function opKey(op){ return {'+':'add','-':'sub','×':'mul','÷':'div'}[op]; }
+
+/* =====================================================================
+   EQUATION GRID GENERATOR
+   Builds an interlocking cross of horizontal & vertical equations of the
+   form  a op b = c. The shared corner cell makes a row and a column lock.
+   Sprout: a single 2-equation cross (one shared cell).
+   Explorer/Master: a 3x3 style frame — two rows and two columns, four
+   equations sharing four corner cells, which forces real cross-checking.
+   Every blank is uniquely determined => guaranteed unique, logic-only.
+   ===================================================================== */
+
+function genEquationSimple(cfg){
+  // one row eq + one column eq sharing the FIRST operand (top-left corner)
+  for(let tries=0;tries<400;tries++){
+    const op1=pick(cfg.ops), op2=pick(cfg.ops);
+    const eq1=makeEq(op1,cfg), eq2=makeEq(op2,cfg);
+    if(!eq1||!eq2) continue;
+    // share the left operand
+    eq2.a = eq1.a;
+    eq2.c = applyOp(eq2.a,eq2.op,eq2.b);
+    if(!valid(eq2.c,cfg)) continue;
+    return buildSimpleGrid(eq1,eq2);
+  }
+  return genEquationSimple(LEVELS.sprout); // fallback
+}
+
+function makeEq(op,cfg){
+  // returns {a,op,b,c} all within range, integer, c valid
+  for(let i=0;i<200;i++){
+    let a,b,c;
+    if(op==='+'){ a=rseedR(cfg); b=rseedR(cfg); c=a+b; }
+    else if(op==='-'){ a=rseedR(cfg); b=rseed(0,a); c=a-b; }
+    else if(op==='×'){ const lim=cfg.max<=20?9:12; a=rseed(2,lim); b=rseed(2,lim); c=a*b; }
+    else { // ÷ : pick b and c, a=b*c
+      b=rseed(2,9); c=rseed(2,9); a=b*c; if(a>cfg.max) continue; }
+    if(valid(a,cfg)&&valid(c,cfg)) return {a,op,b,c};
+  }
+  return null;
+}
+function rseedR(cfg){ return rseed(1, Math.min(cfg.max, cfg.ops.includes('×')?12:cfg.max)); }
+function valid(n,cfg){ return Number.isInteger(n)&&n>=0&&n<=Math.max(cfg.max, 144); }
+
+/* Grid model: 2D array of cells.
+   cell types: 'num'(value, given|blank), 'op'(symbol), 'eq'(=), 'gap'(empty) */
+function buildSimpleGrid(eq1,eq2){
+  // layout 5x3 :
+  //  a op b = c
+  //  op . . . .
+  //  b .
+  //  = .
+  //  c .
+  // We use a compact 5-col x 5-row frame; share top-left a.
+  const R=5,C=5;
+  const g = mk(R,C);
+  // row equation across the top
+  put(g,0,0,num(eq1.a)); put(g,0,1,op(eq1.op)); put(g,0,2,num(eq1.b)); put(g,0,3,op('=')); put(g,0,4,num(eq1.c));
+  // column equation down the left
+  put(g,1,0,op(eq2.op)); put(g,2,0,num(eq2.b)); put(g,3,0,op('=')); put(g,4,0,num(eq2.c));
+  const lines = [
+    {cells:[[0,0],[0,2],[0,4]], op:eq1.op},
+    {cells:[[0,0],[2,0],[4,0]], op:eq2.op},
+  ];
+  return finalizeGrid(g,R,C,lines,2);
+}
+
+function genEquationDouble(cfg){
+  // 3x3 number frame -> rows: r0, r2 ; cols: c0, c2
+  // positions of numbers in a 5x5 frame:
+  //   (0,0)(0,2)(0,4)
+  //   (2,0)(2,2)(2,4)
+  //   (4,0)(4,2)(4,4)
+  // top row:    n00 op n02 = n04   ... actually we want a op b = c style.
+  // We'll do: each ROW is  A op B = C ; each COLUMN is A op B = C,
+  // with shared cells at the grid corners. Solve by construction.
+  for(let t=0;t<600;t++){
+    const rop=[pick(cfg.ops),pick(cfg.ops)];
+    const cop=[pick(cfg.ops),pick(cfg.ops)];
+    // choose top-left a (n00), top b (n02), left b (n20)
+    const e1=makeEq(rop[0],cfg); if(!e1) continue;        // n00 rop0 n02 = n04
+    const eL=makeEq(cop[0],cfg); if(!eL) continue;        // n00 cop0 n20 = n40 (shares n00)
+    eL.a=e1.a; eL.c=applyOp(eL.a,eL.op,eL.b); if(!valid(eL.c,cfg)) continue;
+    // bottom row: n40 rop1 n42 = n44 ; n40 known, choose n42
+    const e2=makeEq(rop[1],cfg); if(!e2) continue;
+    e2.a=eL.c; e2.c=applyOp(e2.a,e2.op,e2.b); if(!valid(e2.c,cfg)) continue;
+    // right column: n04 cop1 n24 = n44 ; n04 & n44 known -> need consistent
+    // We need n04 cop1 n24 = n44. Solve n24 if possible for some op.
+    let found=null;
+    for(const o of shuffle(cfg.ops.slice())){
+      const n24 = solveMid(e1.c, o, e2.c, cfg);
+      if(n24!=null){ found={op:o,b:n24}; break; }
+    }
+    if(!found) continue;
+    // middle row n20 rop? n22 = n24  &  middle col n02 cop? n22 = n42
+    // We have n20(eL.b), n24(found.b), n02(e1.b), n42(e2.b). Need n22 satisfying both.
+    let mid=null;
+    for(const ro of shuffle(cfg.ops.slice())) for(const co of shuffle(cfg.ops.slice())){
+      const x = solveB(eL.b, ro, found.b, cfg);   // n20 ro n22 = n24
+      if(x==null) continue;
+      // check column: n02 co x = n42
+      if(applyOp(e1.b, co, x)===e2.b && valid(x,cfg)){ mid={x, ro, co}; break; }
+    }
+    if(!mid) continue;
+    return buildDoubleGrid({
+      n00:e1.a,n02:e1.b,n04:e1.c,
+      n20:eL.b,n22:mid.x,n24:found.b,
+      n40:eL.c,n42:e2.b,n44:e2.c,
+      ro:[rop[0],mid.ro,rop[1]],   // not all used directly
+      ops:{ rTop:e1.op, rBot:e2.op, cLeft:eL.op, cRight:found.op, rMid:mid.ro, cMid:mid.co }
+    });
+  }
+  return genEquationSimple(cfg); // graceful fallback
+}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function solveMid(a,op,c,cfg){ // a op ? = c -> return ?
+  let b;
+  if(op==='+') b=c-a; else if(op==='-') b=a-c;
+  else if(op==='×'){ if(a===0||c%a)return null; b=c/a; }
+  else { if(c===0)return null; if((a)% c)return null; b=a/c; }
+  return valid(b,cfg)&&b>=1&&Number.isInteger(b)?b:null;
+}
+function solveB(a,op,c,cfg){ return solveMid(a,op,c,cfg); }
+
+function buildDoubleGrid(d){
+  const R=5,C=5,g=mk(R,C);
+  put(g,0,0,num(d.n00)); put(g,0,1,op(d.ops.rTop)); put(g,0,2,num(d.n02)); put(g,0,3,op('=')); put(g,0,4,num(d.n04));
+  put(g,1,0,op(d.ops.cLeft)); put(g,1,2,op(d.ops.cMid)); put(g,1,4,op(d.ops.cRight));
+  put(g,2,0,num(d.n20)); put(g,2,1,op(d.ops.rMid)); put(g,2,2,num(d.n22)); put(g,2,3,op('=')); put(g,2,4,num(d.n24));
+  put(g,3,0,op('=')); put(g,3,2,op('=')); put(g,3,4,op('='));
+  put(g,4,0,num(d.n40)); put(g,4,1,op(d.ops.rBot)); put(g,4,2,num(d.n42)); put(g,4,3,op('=')); put(g,4,4,num(d.n44));
+  const lines=[
+    {cells:[[0,0],[0,2],[0,4]],op:d.ops.rTop},
+    {cells:[[2,0],[2,2],[2,4]],op:d.ops.rMid},
+    {cells:[[4,0],[4,2],[4,4]],op:d.ops.rBot},
+    {cells:[[0,0],[2,0],[4,0]],op:d.ops.cLeft},
+    {cells:[[0,2],[2,2],[4,2]],op:d.ops.cMid},
+    {cells:[[0,4],[2,4],[4,4]],op:d.ops.cRight},
+  ];
+  return finalizeGrid(g,R,C,lines,4);
+}
+
+/* grid cell constructors */
+function mk(R,C){ return Array.from({length:R},()=>Array.from({length:C},()=>({t:'gap'}))); }
+function put(g,r,c,cell){ g[r][c]=cell; }
+function num(v){ return {t:'num',val:v,given:true}; }
+function op(s){ return {t:'op',sym:s}; }
+
+/* Decide which number cells become BLANK (gold) and which stay GIVEN (teal).
+   We blank a set of cells but verify the puzzle stays uniquely solvable by
+   logic from the remaining givens. nBlank scales difficulty. */
+function finalizeGrid(g,R,C,lines,nBlank){
+  // collect number cells
+  const nums=[];
+  for(let r=0;r<R;r++)for(let c=0;c<C;c++) if(g[r][c].t==='num') nums.push([r,c]);
+  // difficulty: master blanks more (fewer givens)
+  const want = LEVEL==='master' ? nBlank+ (nBlank>2?1:0) : nBlank;
+  // try random blank-sets until uniquely logic-solvable
+  for(let attempt=0; attempt<200; attempt++){
+    const order=shuffle(nums.slice());
+    const blanks=order.slice(0, Math.min(want, order.length-1));
+    // reset
+    nums.forEach(([r,c])=>{g[r][c].given=true; g[r][c].user=null;});
+    blanks.forEach(([r,c])=>{g[r][c].given=false;});
+    if(uniquelySolvable(g,lines)) {
+      return {grid:g,R,C,lines};
+    }
+  }
+  // fallback: blank the fewest
+  nums.forEach(([r,c])=>{g[r][c].given=true;});
+  const [br,bc]=nums[nums.length-1]; g[br][bc].given=false;
+  return {grid:g,R,C,lines};
+}
+
+/* Logic solver: repeatedly find a line with exactly one blank whose value is
+   forced. If we can fill every blank this way, it's uniquely solvable. */
+function uniquelySolvable(g,lines){
+  // map blank cells
+  const blanks=new Set();
+  for(let r=0;r<g.length;r++)for(let c=0;c<g[0].length;c++)
+    if(g[r][c].t==='num'&&!g[r][c].given) blanks.add(r+','+c);
+  const known={};
+  for(let r=0;r<g.length;r++)for(let c=0;c<g[0].length;c++)
+    if(g[r][c].t==='num'&&g[r][c].given) known[r+','+c]=g[r][c].val;
+  let progress=true;
+  while(blanks.size && progress){
+    progress=false;
+    for(const ln of lines){
+      const [A,B,Cc]=ln.cells.map(p=>p[0]+','+p[1]);
+      const have=[A,B,Cc].map(k=>known[k]);
+      const miss=[A,B,Cc].filter(k=>!(k in known));
+      if(miss.length===1){
+        const [a,b,c]=[known[A],known[B],known[Cc]];
+        let v=null;
+        if(!(A in known)) v=solveOperand('a',ln.op,b,c);
+        else if(!(B in known)) v=solveOperand('b',ln.op,a,c);
+        else v=applyOp(a,ln.op,b);
+        const target=miss[0];
+        if(v==null||!Number.isInteger(v)) continue;
+        // record true value from generator (cells already hold val)
+        const [tr,tc]=target.split(',').map(Number);
+        const truth=g[tr][tc].val;
+        if(v!==truth) return false; // contradiction => not the unique design
+        known[target]=v; blanks.delete(target); progress=true;
+      }
+    }
+  }
+  return blanks.size===0;
+}
+function solveOperand(which,op,x,c){
+  // line: a op b = c. which='a' (b=x known), 'b' (a=x known)
+  if(which==='a'){ // a op x = c
+    if(op==='+')return c-x; if(op==='-')return c+x;
+    if(op==='×'){ if(x===0)return null; return c/x; }
+    return c*x; // ÷ : a/x=c -> a=c*x
+  } else { // x op b = c
+    if(op==='+')return c-x; if(op==='-')return x-c;
+    if(op==='×'){ if(x===0)return null; return c/x; }
+    if(c===0)return null; return x/c; // x/b=c -> b=x/c
+  }
+}
+
+/* =====================================================================
+   CROSS-NUMBER GENERATOR
+   A small set of arithmetic clues whose multi-digit answers are written
+   across/down and share a digit at one crossing cell.
+   ===================================================================== */
+function genCross(cfg){
+  const cc=cfg.cross;
+  for(let t=0;t<300;t++){
+    // make an Across answer and a Down answer that share a digit
+    const aClue=makeClue(cc), dClue=makeClue(cc);
+    if(!aClue||!dClue) continue;
+    const as=String(aClue.ans), ds=String(dClue.ans);
+    if(as.length<2||ds.length<2) continue;
+    // find crossing: a digit position i in across that equals digit j in down
+    let cross=null;
+    for(let i=0;i<as.length&&!cross;i++)for(let j=0;j<ds.length;j++)
+      if(as[i]===ds[j]){ cross={i,j}; break; }
+    if(!cross) continue;
+    return buildCrossGrid(aClue,dClue,as,ds,cross,cfg);
+  }
+  return genCross(LEVELS.sprout);
+}
+function makeClue(cc){
+  for(let i=0;i<120;i++){
+    const op=pick(cc.ops); let a,b,ans,text;
+    if(op==='+'){ a=ri(cc.digits===1?2:10, cc.digits===1?8:60); b=ri(2,cc.digits===1?7:40); ans=a+b; }
+    else if(op==='-'){ a=ri(cc.digits===1?5:30, cc.digits===1?9:90); b=ri(1,a-1); ans=a-b; }
+    else if(op==='×'){ a=ri(2,cc.digits===1?3:12); b=ri(2,cc.digits===1?3:9); ans=a*b; }
+    else { b=ri(2,9); ans=ri(2,12); a=b*ans; }
+    if(ans<10 && cc.digits>=2) continue;
+    text = `${a} ${op} ${b}`;
+    return {a,op,b,ans,text};
+  }
+  return null;
+}
+function buildCrossGrid(aClue,dClue,as,ds,cross,cfg){
+  // place across at row R0 starting col C0; down crosses at the shared cell
+  const C0=1, R0=1;
+  const crossCol = C0 + cross.i;     // column of shared cell
+  const downRow0 = R0 - cross.j;     // down answer starts here
+  const cells=[]; // {r,c,digit,given,clueRef}
+  const rows = Math.max(R0+1, downRow0+ds.length)+1;
+  const cols = C0+as.length+1;
+  const g=mk(rows,cols);
+  // across cells
+  for(let i=0;i<as.length;i++){ const r=R0,c=C0+i;
+    g[r][c]={t:'dnum', val:+as[i], given:false, user:null}; }
+  // down cells
+  for(let j=0;j<ds.length;j++){ const r=downRow0+j,c=crossCol;
+    if(r===R0){ /* shared */ } else g[r][c]={t:'dnum', val:+ds[j], given:false, user:null}; }
+  // give a couple of starting digits to keep it logic-friendly (the crossing + one each)
+  // mark crossing as given anchor
+  g[R0][crossCol].anchor=true;
+  // clue labels
+  const labels=[];
+  labels.push({r:R0,c:C0, dir:'A', n:1, text:aClue.text, op:aClue.op});
+  labels.push({r:downRow0,c:crossCol, dir:'D', n:2, text:dClue.text, op:dClue.op});
+  return {grid:g,R:rows,C:cols, cross:true,
+          clues:[{n:1,dir:'Across',text:aClue.text,op:aClue.op},
+                 {n:2,dir:'Down',text:dClue.text,op:dClue.op}],
+          labels, anchors:[[R0,crossCol]]};
+}
+
+/* =====================================================================
+   ACTIVE PUZZLE + RENDER
+   ===================================================================== */
+let PUZ=null, SEL=null, HINT_LEVEL=0, USED_HINT=false, MISTAKES=0, IS_DAILY=false, PACK_INDEX=0;
+
+function newPuzzle(){
+  const cfg=LEVELS[LEVEL];
+  USED_HINT=false; MISTAKES=0; HINT_LEVEL=0; SEL=null;
+  if(MODE==='cross'){ PUZ=genCross(cfg); PUZ.kind='cross'; }
+  else if(LEVEL==='sprout'){ PUZ=genEquationSimple(cfg); PUZ.kind='eq'; }
+  else { PUZ=genEquationDouble(cfg); PUZ.kind='eq'; }
+}
+
+function startPuzzle(index, daily){
+  IS_DAILY=!!daily; PACK_INDEX=index||0;
+  if(daily){ const d=new Date(); SEEDED=(d.getFullYear()*372+(d.getMonth()+1)*31+d.getDate()); }
+  else SEEDED=null;
+  newPuzzle();
+  document.getElementById('gLevel').textContent =
+    (daily?'Daily · ':LEVELS[LEVEL].label+' · ') + (MODE==='cross'?'Cross-Number':'Equation');
+  document.getElementById('gName').textContent =
+    daily?'Today\'s Puzzle': (LEVELS[LEVEL].label+' #'+(PACK_INDEX+1));
+  closeHint();
+  go('game');
+  renderBoard();
+  setupPads();
+}
+
+function renderBoard(){
+  const b=document.getElementById('board');
+  b.innerHTML='';
+  const {grid,R,C}=PUZ;
+  // size cells to fit width
+  const avail=Math.min(document.getElementById('app').clientWidth-32, 460);
+  const size=Math.floor(Math.min((avail-(C-1)*6)/C, 70));
+  b.style.gridTemplateColumns=`repeat(${C}, ${size}px)`;
+  for(let r=0;r<R;r++)for(let c=0;c<C;c++){
+    const cell=grid[r][c];
+    const el=document.createElement('div');
+    el.style.width=size+'px'; el.style.height=size+'px';
+    el.style.fontSize=Math.floor(size*0.42)+'px';
+    el.dataset.r=r; el.dataset.c=c;
+    if(cell.t==='gap'){ el.className='cell blank-bg'; }
+    else if(cell.t==='op'){ el.className='cell op'; el.textContent=cell.sym; }
+    else if(cell.t==='num'){
+      if(cell.given){ el.className='cell given'; el.textContent=cell.val;
+        el.innerHTML += '<span class="mark">●</span>'; }
+      else { el.className='cell fill'; if(cell.user!=null){el.classList.add('filled');el.textContent=cell.user;}
+             el.onclick=()=>selectCell(r,c); }
+    }
+    else if(cell.t==='dnum'){ // cross-number
+      el.className='cell fill';
+      if(cell.anchor) el.classList.add('given');
+      if(cell.user!=null){el.classList.add('filled');el.textContent=cell.user;}
+      el.onclick=()=>selectCell(r,c);
+    }
+    b.appendChild(el);
+  }
+  // clue list for cross-number
+  let cl=document.getElementById('clueList');
+  if(PUZ.kind==='cross'){
+    if(!cl){ cl=document.createElement('div'); cl.id='clueList';
+      cl.style.cssText='margin-top:8px;font-size:14px;line-height:1.7;color:var(--paper-dim);text-align:center;';
+      b.parentNode.appendChild(cl);}
+    cl.innerHTML = PUZ.clues.map(c=>`<div><b style="color:var(--amber)">${c.n} ${c.dir}:</b> ${c.text}</div>`).join('');
+  } else if(cl){ cl.remove(); }
+}
+
+function selectCell(r,c){
+  SEL=[r,c]; HINT_LEVEL=0; closeHint();
+  highlight();
+}
+function highlight(){
+  document.querySelectorAll('.cell').forEach(el=>{el.classList.remove('sel','line-hi');});
+  if(!SEL) return;
+  const [r,c]=SEL;
+  const el=cellEl(r,c); if(el) el.classList.add('sel');
+  // highlight the line(s) through this cell
+  if(PUZ.kind==='eq'){
+    PUZ.lines.forEach(ln=>{
+      if(ln.cells.some(p=>p[0]===r&&p[1]===c)){
+        ln.cells.forEach(([cr,cc])=>{const e=cellEl(cr,cc); if(e)e.classList.add('line-hi');});
+      }
+    });
+  }
+}
+function cellEl(r,c){ return document.querySelector(`.cell[data-r="${r}"][data-c="${c}"]`); }
+
+/* ---------- pads ---------- */
+function setupPads(){
+  const np=document.getElementById('numPad'); np.innerHTML='';
+  for(let i=0;i<=9;i++){ const k=document.createElement('button'); k.className='key';
+    k.textContent=i; k.onclick=()=>tapNum(i); np.appendChild(k); }
+  // operators not entered by child in these modes (givens), hide op pad
+  document.getElementById('opPad').classList.add('hidden');
+}
+function tapNum(n){
+  if(!SEL){ toast('Tap a gold square first ✨'); return; }
+  const [r,c]=SEL; const cell=PUZ.grid[r][c];
+  if(PUZ.kind==='cross'){
+    cell.user=n;
+  } else {
+    // multi-digit support for equation grid (numbers can be >9)
+    const prev = cell.user==null?'':String(cell.user);
+    let next = prev==='0'?String(n):(prev+String(n));
+    if(next.length>3) next=String(n);
+    cell.user=parseInt(next,10);
+  }
+  renderBoard(); highlight();
+  // auto-check the line if all filled
+  maybeCheckLines(r,c);
+}
+function clearCell(){
+  if(!SEL) return; const [r,c]=SEL; PUZ.grid[r][c].user=null;
+  renderBoard(); highlight();
+}
+
+/* ---------- checking / feedback ---------- */
+function lineFilled(ln){ return ln.cells.every(([r,c])=>PUZ.grid[r][c].t!=='num' ? true : (PUZ.grid[r][c].given||PUZ.grid[r][c].user!=null)); }
+function lineValues(ln){ return ln.cells.map(([r,c])=>{const x=PUZ.grid[r][c];return x.given?x.val:x.user;}); }
+function lineBalanced(ln){ const [a,b,c]=lineValues(ln); if([a,b,c].some(v=>v==null))return false; return applyOp(a,ln.op,b)===c; }
+
+function maybeCheckLines(r,c){
+  if(PUZ.kind!=='eq'){ checkCrossDone(); return; }
+  PUZ.lines.forEach(ln=>{
+    if(!ln.cells.some(p=>p[0]===r&&p[1]===c)) return;
+    if(!ln.cells.every(([cr,cc])=> PUZ.grid[cr][cc].given || PUZ.grid[cr][cc].user!=null)) return;
+    if(lineBalanced(ln)){
+      ln.cells.forEach(([cr,cc])=>{const e=cellEl(cr,cc); if(e)e.classList.add('solved');});
+    } else {
+      // gentle nudge on the blank cells only
+      MISTAKES++;
+      ln.cells.forEach(([cr,cc])=>{ if(!PUZ.grid[cr][cc].given){const e=cellEl(cr,cc); if(e){e.classList.add('nudge'); setTimeout(()=>e.classList.remove('nudge'),420);} }});
+      toast('Not balanced yet — check this line.');
+    }
+  });
+  checkSolved();
+}
+function checkCrossDone(){
+  // each dnum cell must match its target val
+  const cells=[]; for(let r=0;r<PUZ.R;r++)for(let c=0;c<PUZ.C;c++) if(PUZ.grid[r][c].t==='dnum') cells.push(PUZ.grid[r][c]);
+  if(cells.every(x=>x.user!=null)){
+    if(cells.every(x=>x.user===x.val)) win();
+    else { MISTAKES++; toast('So close — check a crossing digit.'); }
+  }
+}
+function checkAll(){
+  if(PUZ.kind==='eq'){
+    let allFilled=true,allBal=true;
+    PUZ.lines.forEach(ln=>{ if(!lineFilled(ln))allFilled=false; if(!lineBalanced(ln))allBal=false; });
+    if(allFilled&&allBal){ win(); return; }
+    if(!allFilled){ toast('Some gold squares are still empty.'); return; }
+    toast('Not quite — one line isn\'t balanced yet.'); MISTAKES++;
+  } else checkCrossDone();
+}
+function checkSolved(){
+  if(PUZ.kind!=='eq') return;
+  if(PUZ.lines.every(ln=>lineFilled(ln)&&lineBalanced(ln))) win();
+}
+
+/* track which op the puzzle exercised, for the grown-up snapshot */
+function recordStats(correct){
+  const opsUsed=new Set();
+  if(PUZ.kind==='eq') PUZ.lines.forEach(l=>opsUsed.add(opKey(l.op)));
+  else PUZ.clues.forEach(c=>opsUsed.add(opKey(c.op)));
+  opsUsed.forEach(k=>{ DB.opStats[k][1]++; if(correct&&MISTAKES===0) DB.opStats[k][0]++; });
+}
+
+/* =====================================================================
+   HINTS — escalating
+   ===================================================================== */
+function useHint(){
+  USED_HINT=true; HINT_LEVEL=Math.min(HINT_LEVEL+1,3);
+  const bar=document.getElementById('hintBar'), txt=document.getElementById('hintText');
+  if(PUZ.kind==='eq'){
+    const ln = easiestLine();
+    if(!ln){ txt.textContent="Everything's filled — tap Check!"; bar.classList.remove('hidden'); return; }
+    if(HINT_LEVEL===1){
+      // highlight that line
+      const t = ln.cells[0]; selectCell(t[0],t[1]);
+      ln.cells.forEach(([r,c])=>{const e=cellEl(r,c);if(e)e.classList.add('line-hi');});
+      txt.textContent="Start with the highlighted line — it has the fewest missing squares.";
+    } else if(HINT_LEVEL===2){
+      const [a,b,c]=ln.cells.map(p=>PUZ.grid[p[0]][p[1]]);
+      const shown = lineAsWords(ln);
+      txt.textContent=shown;
+    } else {
+      // fill one blank correctly
+      const blank=ln.cells.find(([r,c])=>{const x=PUZ.grid[r][c];return x.t==='num'&&!x.given&&x.user==null;})
+                 || ln.cells.find(([r,c])=>{const x=PUZ.grid[r][c];return x.t==='num'&&!x.given;});
+      if(blank){ const x=PUZ.grid[blank[0]][blank[1]]; x.user=x.val; renderBoard();
+        const e=cellEl(blank[0],blank[1]); if(e)e.classList.add('solved');
+        txt.textContent="Filled this one in for you — now carry on!"; checkSolved(); }
+    }
+  } else {
+    if(HINT_LEVEL===1){ txt.textContent="Solve one clue first, then write its digits into the squares."; }
+    else if(HINT_LEVEL===2){ txt.textContent=`Try ${PUZ.clues[0].n} ${PUZ.clues[0].dir}: what is ${PUZ.clues[0].text}?`; }
+    else { // fill one cell
+      const cellPos=firstEmptyCross();
+      if(cellPos){ const x=PUZ.grid[cellPos[0]][cellPos[1]]; x.user=x.val; renderBoard();
+        txt.textContent="Filled one digit for you — keep going!"; checkCrossDone(); }
+    }
+  }
+  bar.classList.remove('hidden');
+}
+function closeHint(){ document.getElementById('hintBar').classList.add('hidden'); }
+function easiestLine(){
+  let best=null,bestMiss=99;
+  PUZ.lines.forEach(ln=>{
+    const miss=ln.cells.filter(([r,c])=>{const x=PUZ.grid[r][c];return x.t==='num'&&!x.given&&x.user==null;}).length;
+    if(miss>0&&miss<bestMiss){bestMiss=miss;best=ln;}
+  });
+  return best;
+}
+function lineAsWords(ln){
+  const vals=ln.cells.map(([r,c])=>{const x=PUZ.grid[r][c];return x.given?x.val:(x.user!=null?x.user:'?');});
+  const [a,b,c]=vals; const o=ln.op;
+  if(a==='?') return `This line says ? ${o} ${b} = ${c}. What ${o==='+'?'plus':o==='-'?'minus':o==='×'?'times':'divided'} ${b} makes ${c}?`;
+  if(b==='?') return `This line says ${a} ${o} ? = ${c}. ${a} ${o} what makes ${c}?`;
+  return `This line says ${a} ${o} ${b} = ?. What is ${a} ${o} ${b}?`;
+}
+function firstEmptyCross(){
+  for(let r=0;r<PUZ.R;r++)for(let c=0;c<PUZ.C;c++){const x=PUZ.grid[r][c]; if(x.t==='dnum'&&x.user==null) return [r,c];}
+  return null;
+}
+
+/* =====================================================================
+   WIN + rewards
+   ===================================================================== */
+function win(){
+  // stars: solved=1, no hints=+1, no mistakes=+1
+  let stars=1; if(!USED_HINT)stars++; if(MISTAKES===0)stars++;
+  recordStats(true);
+  DB.solvedCount++;
+  // pack progress
+  if(!IS_DAILY){
+    const key=MODE+'_'+LEVEL;
+    DB.packProgress[key]=DB.packProgress[key]||[];
+    DB.packProgress[key][PACK_INDEX]=Math.max(stars, DB.packProgress[key][PACK_INDEX]||0);
+  }
+  // streak (daily)
+  if(IS_DAILY){
+    const today=new Date().toDateString();
+    if(DB.streak.last!==today){
+      const y=new Date(Date.now()-864e5).toDateString();
+      DB.streak.count = (DB.streak.last===y)?DB.streak.count+1:1;
+      DB.streak.last=today;
+      if(DB.streak.count>=3) earn('streak3');
+    }
+  }
+  // recent + weekly
+  DB.recent.unshift({lvl:LEVELS[LEVEL].label,mode:MODE==='cross'?'Cross':'Equation',hints:USED_HINT?1:0,miss:MISTAKES,stars,daily:IS_DAILY});
+  DB.recent=DB.recent.slice(0,8);
+  const wk=weekKey(); DB.weekly[wk]=(DB.weekly[wk]||0)+1;
+  // badges
+  earn('first');
+  if(!USED_HINT) earn('nohint');
+  if(MISTAKES===0&&!USED_HINT) earn('perfect');
+  if(LEVEL==='explorer'||LEVEL==='master') earn('brave');
+  if(MODE==='cross') earn('cross');
+  // pack complete?
+  if(!IS_DAILY){
+    const key=MODE+'_'+LEVEL; const prog=DB.packProgress[key].filter(s=>s>0).length;
+    if(prog>=PACK_SIZE){ earn(LEVEL); }
+  }
+  DB.inProgress=null; DB.save();
+  showWin(stars);
+}
+function weekKey(){ const d=new Date(); const o=new Date(d.getFullYear(),0,1); return Math.ceil((((d-o)/864e5)+o.getDay()+1)/7)+'-'+d.getFullYear(); }
+function earn(id){ if(!DB.badges[id]){DB.badges[id]=true;} }
+
+function showWin(stars){
+  confetti();
+  const lines = [
+    "Beautiful solving!", "You lit up the whole grid!", "Every line balanced!",
+    "That's the click of interlock!", "Pip is so proud!"
+  ];
+  const note = stars===3?"Perfect — no hints, no slips!":(stars===2?(USED_HINT?"No slip-ups! Try it hint-free for the bonus star.":"Nice and steady!"):"You did it — that's the win!");
+  const ov=document.createElement('div'); ov.id='win';
+  ov.innerHTML=`<div class="win-card">
+    <div class="fox">🦊</div>
+    <h2>${pick(lines)}</h2>
+    <div class="win-stars">
+      <span class="${stars>=1?'got':'miss'}">★</span><span class="${stars>=2?'got':'miss'}">★</span><span class="${stars>=3?'got':'miss'}">★</span>
+    </div>
+    <div class="win-note">${note}</div>
+    <div class="win-actions">
+      <button class="big-btn gold" style="justify-content:center" onclick="nextPuzzle()">Next puzzle ▶</button>
+      <button class="big-btn" style="justify-content:center" onclick="closeWin();go('path')">See my path</button>
+      <button class="big-btn" style="justify-content:center" onclick="closeWin();go('home')">Home</button>
+    </div></div>`;
+  document.body.appendChild(ov);
+}
+function closeWin(){ const w=document.getElementById('win'); if(w)w.remove(); document.querySelectorAll('.confetti').forEach(c=>c.remove()); }
+function nextPuzzle(){ closeWin(); if(IS_DAILY){go('home');return;} startPuzzle(PACK_INDEX+1,false); }
+function confetti(){
+  const c=document.createElement('div'); c.className='confetti';
+  const cols=['#f5b53d','#3fb6a8','#e8836b','#7cc36a','#9b7bd4','#ffd97a'];
+  for(let i=0;i<70;i++){const s=document.createElement('i');
+    s.style.left=Math.random()*100+'%'; s.style.background=pick(cols);
+    s.style.animationDuration=(1.6+Math.random()*1.6)+'s'; s.style.animationDelay=(Math.random()*.5)+'s';
+    s.style.width=(6+Math.random()*8)+'px'; s.style.height=(8+Math.random()*10)+'px';
+    c.appendChild(s);}
+  document.body.appendChild(c); setTimeout(()=>c.remove(),3600);
+}
+
+/* =====================================================================
+   PAUSE / RESUME
+   ===================================================================== */
+function pauseGame(){
+  DB.inProgress={mode:MODE,level:LEVEL,index:PACK_INDEX,daily:IS_DAILY,
+    grid:PUZ.grid.map(row=>row.map(c=>c.t==='num'||c.t==='dnum'?{u:c.user}:0)),
+    usedHint:USED_HINT, mistakes:MISTAKES};
+  DB.save(); toast('Saved — come back any time.'); go('home');
+}
+function resumeIfAny(){
+  const w=DB.inProgress; if(!w) return false;
+  MODE=w.mode; LEVEL=w.level;
+  IS_DAILY=w.daily; PACK_INDEX=w.index;
+  if(w.daily){ const d=new Date(); SEEDED=(d.getFullYear()*372+(d.getMonth()+1)*31+d.getDate()); } else SEEDED=null;
+  newPuzzle();
+  // restore user entries
+  for(let r=0;r<PUZ.R;r++)for(let c=0;c<PUZ.C;c++){
+    const cell=PUZ.grid[r][c]; const saved=w.grid?.[r]?.[c];
+    if((cell.t==='num'||cell.t==='dnum')&&saved&&saved.u!=null) cell.user=saved.u;
+  }
+  USED_HINT=w.usedHint; MISTAKES=w.mistakes||0;
+  document.getElementById('gLevel').textContent=(IS_DAILY?'Daily · ':LEVELS[LEVEL].label+' · ')+(MODE==='cross'?'Cross-Number':'Equation');
+  document.getElementById('gName').textContent=IS_DAILY?'Today\'s Puzzle':(LEVELS[LEVEL].label+' #'+(PACK_INDEX+1));
+  go('game'); renderBoard(); setupPads();
+  return true;
+}
+
+/* =====================================================================
+   DAILY
+   ===================================================================== */
+function startDaily(){
+  const today=new Date().toDateString();
+  if(DB.streak.last===today){ toast('You already solved today\'s — streak is safe! 🔥'); }
+  // Daily uses Equation mode, level scales with nothing special — pick Explorer for variety
+  MODE='equation'; LEVEL='explorer';
+  startPuzzle(0,true);
+}
+
+/* =====================================================================
+   PATH SCREEN
+   ===================================================================== */
+function renderPath(){
+  document.getElementById('pathTitle').textContent =
+    `${LEVELS[LEVEL].label} · ${MODE==='cross'?'Cross-Number':'Equation'}`;
+  const key=MODE+'_'+LEVEL; const prog=DB.packProgress[key]||[];
+  const wrap=document.getElementById('stones'); wrap.innerHTML='';
+  const firstUndone = (()=>{ for(let i=0;i<PACK_SIZE;i++) if(!(prog[i]>0)) return i; return PACK_SIZE; })();
+  for(let i=0;i<PACK_SIZE;i++){
+    const row=document.createElement('div'); row.className='stone-row';
+    const st=document.createElement('button'); st.className='stone';
+    const done=prog[i]>0;
+    if(done){ st.classList.add('done'); st.textContent='✓';
+      const s=document.createElement('div'); s.className='stars'; s.textContent='★'.repeat(prog[i]); st.appendChild(s); }
+    else if(i===firstUndone){ st.classList.add('next'); st.textContent=i+1; }
+    else { st.textContent=i+1; }
+    st.onclick=()=>{ if(i<=firstUndone) startPuzzle(i,false); else toast('Solve the earlier stones first 🌱'); };
+    row.appendChild(st); wrap.appendChild(row);
+    if(i<PACK_SIZE-1){ const con=document.createElement('div'); con.className='connector'+(done?' done':''); wrap.appendChild(con); }
+  }
+}
+
+/* =====================================================================
+   BADGES SCREEN
+   ===================================================================== */
+function renderBadges(){
+  const g=document.getElementById('badgeGrid'); g.innerHTML='';
+  BADGES.forEach(b=>{
+    const d=document.createElement('div'); d.className='badge'+(DB.badges[b.id]?' earned':'');
+    d.innerHTML=`<div class="b-ico">${b.ico}</div><div class="b-name">${b.name}</div>`;
+    g.appendChild(d);
+  });
+  const f=document.getElementById('flame'), t=document.getElementById('streakTxt');
+  if(DB.streak.count>0){ t.innerHTML=`<b>${DB.streak.count}-day</b> Daily Puzzle streak!`; f.style.fontSize=(26+Math.min(DB.streak.count,8)*2)+'px'; }
+  else t.textContent='No streak yet — try a Daily Puzzle!';
+}
+
+/* =====================================================================
+   GROWN-UP CORNER
+   ===================================================================== */
+let GATE_ANSWER=0;
+function setGate(){ const a=ri(11,15),b=ri(11,14); GATE_ANSWER=a*b;
+  document.getElementById('gateQ').textContent=`What's ${a} × ${b}?`;
+  document.getElementById('gateA').value=''; document.getElementById('gateErr').textContent=''; }
+function checkGate(){
+  if(parseInt(document.getElementById('gateA').value,10)===GATE_ANSWER){ go('grown'); }
+  else { document.getElementById('gateErr').textContent='Not quite — give it another try.'; setGate(); }
+}
+function renderGrown(){
+  const names={add:'Addition',sub:'Subtraction',mul:'Multiplication',div:'Division'};
+  const wrap=document.getElementById('opStats'); wrap.innerHTML='';
+  let weakest=null,weakPct=2;
+  ['add','sub','mul','div'].forEach(k=>{
+    const [cor,tot]=DB.opStats[k]; const pct=tot?Math.round(cor/tot*100):0;
+    if(tot>0 && cor/tot<weakPct){weakPct=cor/tot;weakest=k;}
+    const row=document.createElement('div'); row.className='op-bar';
+    row.innerHTML=`<span class="lab">${names[k]}</span><span class="track"><span class="fillb" style="width:${pct}%"></span></span><span class="pct">${tot?pct+'%':'—'}</span>`;
+    wrap.appendChild(row);
+  });
+  const rl=document.getElementById('recentList');
+  rl.innerHTML = DB.recent.length? DB.recent.map(r=>
+    `<div><b>${r.lvl} ${r.mode}</b>${r.daily?' · Daily':''} — ${'★'.repeat(r.stars)} · ${r.hints?'used a hint':'no hints'} · ${r.miss} slip${r.miss===1?'':'s'}</div>`
+  ).join('') : 'No puzzles solved yet.';
+  // progress over time
+  const weeks=Object.values(DB.weekly); const thisWk=DB.weekly[weekKey()]||0;
+  document.getElementById('progLine').innerHTML =
+    `<b>${DB.solvedCount}</b> puzzles solved in total · <b>${thisWk}</b> this week.` +
+    (weeks.length>1?` Trending ${thisWk>=(weeks[weeks.length-2]||0)?'up ↗':'steady →'}.`:'');
+  // suggestion
+  const sug=document.getElementById('suggestNext');
+  if(weakest){ const map={add:'addition',sub:'subtraction',mul:'multiplication (Explorer)',div:'division (Master)'};
+    sug.textContent=`Suggested next step: practice ${map[weakest]} — try a ${weakest==='div'?'Master':weakest==='mul'?'Explorer':'Sprout'} pack.`; }
+  else sug.textContent='Suggested next step: start with a Sprout pack to warm up, then stretch to Explorer.';
+}
+
+/* =====================================================================
+   HOME refresh + boot
+   ===================================================================== */
+function refreshHome(){
+  const today=new Date().toDateString();
+  document.getElementById('dailyState').textContent =
+    DB.streak.last===today ? `Done today ✓ · ${DB.streak.count}-day streak` : 'A fresh one every day';
+  const earned=Object.keys(DB.badges).length;
+  document.getElementById('badgeState').textContent =
+    `${earned} of ${BADGES.length} badges · ${DB.solvedCount} solved`;
+  // resume prompt
+  const fox=document.getElementById('foxHome');
+  if(DB.inProgress) fox.innerHTML=`You have a puzzle in progress — <b onclick="resumeIfAny()" style="cursor:pointer;text-decoration:underline">tap to resume</b>, or start something new.`;
+  else if(DB.solvedCount>0) fox.innerHTML=`Welcome back! You've solved <b>${DB.solvedCount}</b> so far. Ready for another?`;
+}
+
+setGate();
+refreshHome();
+window.addEventListener('resize', ()=>{ if(!document.getElementById('game').classList.contains('hidden')&&PUZ) renderBoard(); });
+</script>
+
+
+</body></html>
